@@ -10,7 +10,6 @@ import {
 import {
     DeleteRegular,
     EditRegular,
-    EyeRegular,
     MoreVertical20Regular,
 } from "@fluentui/react-icons";
 import ConfirmDeleteDialog from "../../../../../../lib/helpers/shared/message/ConfirmDeleteDialog";

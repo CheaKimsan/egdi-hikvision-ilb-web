@@ -3,5 +3,6 @@ export const COLLECTIONS = {
     VEHICLES: "vehicles",
     ROLE: "roles",
     DEVICES: "devices",
-    INSTALLATIONS: "deviceInstallations"
+    INSTALLATIONS: "deviceInstallations",
+    CHANNELS: "channels",
 } as const;

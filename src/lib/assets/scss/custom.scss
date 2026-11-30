@@ -21,11 +21,18 @@ $surface-muted: #f0f4f8;
 $field-bg: #fafbfc;
 $field-border: #e1e5e9;
 
+// Channel-specific
+$channel-border-strong: #d4dae0; // a stronger border than $field-border
+$channel-muted: $text-muted;     // reuse existing #526170
+$channel-danger: $accent;        // reuse #fa6266, or use a dedicated red
+
 $font-sans: 'Inter Variable', Inter, sans-serif;
 $transition: 200ms ease;
 
 $bp-mobile: 520px;
 $bp-short: 760px;
+
+
 
 // ---------- Mixins ----------
 @mixin mobile {
@@ -610,3 +617,126 @@ $bp-short: 760px;
     color: #f87171;
     font-weight: 500;
 } 
+
+.channel-section {
+  &-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 28px 0 12px;
+    padding-top: 20px;
+    border-top: 1px solid $primary;
+  }
+
+  &-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+}
+
+.channel-count {
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: $primary;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+
+.channel-card {
+  margin-bottom: 12px;
+  padding: 12px 16px 16px;
+  border: 1px solid $primary;
+  border-radius: 10px;
+  background: $surface;
+  transition: opacity 0.15s ease;
+
+  &--disabled {
+    opacity: 0.75;
+  }
+
+  &-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  &-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  &-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.channel-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: $primary;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.channel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 16px;
+  border: 1px dashed $channel-border-strong;
+  border-radius: 10px;
+  color: $channel-muted;
+  text-align: center;
+
+  p {
+    margin: 4px 0 0;
+    font-weight: 600;
+  }
+
+  span {
+    font-size: 12px;
+  }
+}
+
+.device-form-hint {
+  color: $channel-muted;
+  font-size: 13px;
+}
+
+.device-form-error {
+  margin: 4px 0 12px;
+  color: $channel-danger;
+  font-size: 12px;
+}

@@ -12,21 +12,19 @@ import CustomBtn from "../../../../../../lib/helpers/shared/button/CustomBtn";
 import ConfirmCreateDialog from "../../../../../../lib/helpers/shared/message/ConfirmCreateDialog";
 import ConfirmEditDialog from "../../../../../../lib/helpers/shared/message/ConfirmEditDialog";
 import OpenDrawer from "../../../../../../lib/helpers/shared/drawer/OpenDrawer";
-import type { InputProps } from "@fluentui/react-components";
+import { useUsersQuery } from "../../../users/core/query";
 
 type FormValues = {
     deviceKey: string;
     vehicleKey: string;
     label: string;
     position: string;
-    parentDeviceKey: string;
     ip: string;
     username: string;
     httpPort: string;
     sdkPort: string;
     hasPassword: boolean;
     installedAt: string;
-    removedAt: string;
     notes: string;
 };
 
@@ -52,9 +50,9 @@ const fromLocalInput = (value: string) => Timestamp.fromDate(new Date(value));
 const nowInput = () => toLocalInput(Timestamp.now());
 
 const emptyValues = (): FormValues => ({
-    deviceKey: "", vehicleKey: "", label: "", position: "", parentDeviceKey: "",
+    deviceKey: "", vehicleKey: "", label: "", position: "",
     ip: "", username: "", httpPort: "80", sdkPort: "8000", hasPassword: false,
-    installedAt: nowInput(), removedAt: "", notes: "",
+    installedAt: nowInput(), notes: "",
 });
 
 const portRule = Yup.number()
@@ -82,14 +80,12 @@ const CreateDeviceInstallation: React.FC<Props> = ({
                     vehicleKey: installation.vehicleKey,
                     label: installation.label,
                     position: installation.position,
-                    parentDeviceKey: installation.parentDeviceKey ?? "",
                     ip: installation.ip ?? "",
                     username: installation.username ?? "",
                     httpPort: installation.httpPort ? String(installation.httpPort) : "",
                     sdkPort: installation.sdkPort ? String(installation.sdkPort) : "",
                     hasPassword: installation.hasPassword,
                     installedAt: toLocalInput(installation.installedAt),
-                    removedAt: toLocalInput(installation.removedAt),
                     notes: installation.notes ?? "",
                 }
                 : emptyValues(),
@@ -98,7 +94,7 @@ const CreateDeviceInstallation: React.FC<Props> = ({
 
     // Other installations that are still active (not removed)
     const activeOthers = useMemo(
-        () => installations.filter((i) => i.key !== installation?.key && !i.removedAt),
+        () => installations.filter((i) => i.key !== installation?.key),
         [installations, installation?.key],
     );
 
@@ -119,23 +115,7 @@ const CreateDeviceInstallation: React.FC<Props> = ({
                     .oneOf(vehicles.map((v) => v.key), "Select a valid vehicle"),
                 label: Yup.string().trim().required("Installation label is required").max(100),
                 position: Yup.string().trim().required("Position is required").max(100),
-                parentDeviceKey: Yup.string().test(
-                    "lightbar-parent",
-                    "Select an MVR installed on this vehicle",
-                    (value, ctx) => {
-                        const device = devices.find((d) => d.key === ctx.parent.deviceKey);
-                        if (device?.type !== "lightbar") return true;
-                        const parent = devices.find((d) => d.key === value);
-                        return (
-                            parent?.type === "mvr" &&
-                            activeOthers.some(
-                                (i) =>
-                                    i.deviceKey === value &&
-                                    i.vehicleKey === ctx.parent.vehicleKey,
-                            )
-                        );
-                    },
-                ),
+
                 ip: Yup.string()
                     .trim()
                     .test("ipv4", "Enter a valid IPv4 address", (v) => !v || IPV4.test(v))
@@ -154,15 +134,6 @@ const CreateDeviceInstallation: React.FC<Props> = ({
                 installedAt: Yup.string()
                     .required("Installation date is required")
                     .test("valid", "Enter a valid date and time", (v) => !v || !Number.isNaN(new Date(v).getTime())),
-                removedAt: Yup.string()
-                    .test("valid", "Enter a valid date and time", (v) => !v || !Number.isNaN(new Date(v).getTime()))
-                    .test(
-                        "after-installed",
-                        "Removed at must be after installed at",
-                        (v, ctx) =>
-                            !v || !ctx.parent.installedAt ||
-                            new Date(v).getTime() > new Date(ctx.parent.installedAt).getTime(),
-                    ),
                 notes: Yup.string().max(500, "Notes must be 500 characters or fewer"),
             }),
         [devices, vehicles, activeOthers],
@@ -173,23 +144,19 @@ const CreateDeviceInstallation: React.FC<Props> = ({
         enableReinitialize: true,
         validationSchema,
         onSubmit: (values, { setSubmitting }) => {
-            const device = devices.find((d) => d.key === values.deviceKey);
             const next: IInstallation = {
                 key: installation?.key ?? "",
                 deviceKey: values.deviceKey,
                 vehicleKey: values.vehicleKey,
                 label: values.label.trim(),
                 position: values.position.trim(),
-                parentDeviceKey: device?.type === "lightbar" ? values.parentDeviceKey : "",
                 ip: values.ip.trim(),
                 username: values.username.trim(),
                 httpPort: values.httpPort ? Number(values.httpPort) : null,
                 sdkPort: values.sdkPort ? Number(values.sdkPort) : null,
                 hasPassword: values.hasPassword,
                 online: installation?.online ?? false,
-                lastSeen: installation?.lastSeen ?? null,
                 installedAt: fromLocalInput(values.installedAt),
-                removedAt: values.removedAt ? fromLocalInput(values.removedAt) : null,
                 notes: values.notes.trim(),
                 createdAt: installation?.createdAt,
                 updatedAt: installation?.updatedAt,
@@ -240,18 +207,8 @@ const CreateDeviceInstallation: React.FC<Props> = ({
     const selectedVehicle = vehicles.find((v) => v.key === formik.values.vehicleKey);
     const usedDeviceKeys = new Set(activeOthers.map((i) => i.deviceKey));
 
-    // MVRs that are installed (and not removed) on the selected vehicle
-    const parentOptions = useMemo(
-        () =>
-            devices.filter(
-                (d) =>
-                    d.type === "mvr" &&
-                    activeOthers.some(
-                        (i) => i.deviceKey === d.key && i.vehicleKey === formik.values.vehicleKey,
-                    ),
-            ),
-        [devices, activeOthers, formik.values.vehicleKey],
-    );
+    const { data: users = [] } = useUsersQuery();
+    const selectedUser = users.find((u) => u.displayName === formik.values.username);
 
     const textField = (
         name: Exclude<keyof FormValues, "hasPassword" | "deviceKey" | "vehicleKey" | "parentDeviceKey">,
@@ -319,7 +276,6 @@ const CreateDeviceInstallation: React.FC<Props> = ({
                                     formik.setValues((current) => ({
                                         ...current,
                                         deviceKey: device.key,
-                                        parentDeviceKey: device.type === "lightbar" ? current.parentDeviceKey : "",
                                     }));
                                     formik.setFieldTouched("deviceKey", true);
                                 }}
@@ -366,40 +322,35 @@ const CreateDeviceInstallation: React.FC<Props> = ({
                         {textField("label", "Installation label", { required: true, placeholder: "Patrol MVR 01" })}
                         {textField("position", "Position", { required: true, placeholder: "Under front seat" })}
 
-                        {selectedDevice?.type === "lightbar" && (
-                            <Field label="Parent MVR" required {...fieldProps("parentDeviceKey")}>
-                                <Dropdown
-                                    aria-label="Parent MVR"
-                                    appearance="outline"
-                                    size="large"
-                                    value={devices.find((d) => d.key === formik.values.parentDeviceKey)?.name ?? ""}
-                                    selectedOptions={formik.values.parentDeviceKey ? [formik.values.parentDeviceKey] : []}
-                                    placeholder={
-                                        formik.values.vehicleKey
-                                            ? parentOptions.length ? "Select parent MVR" : "No MVR on this vehicle"
-                                            : "Select a vehicle first"
-                                    }
-                                    disabled={!formik.values.vehicleKey}
-                                    onOptionSelect={(_, data) =>
-                                        formik.setFieldValue("parentDeviceKey", data.optionValue ?? "")
-                                    }
-                                    onBlur={() => formik.setFieldTouched("parentDeviceKey", true)}
-                                >
-                                    {parentOptions.map((d) => (
-                                        <Option key={d.key} value={d.key} text={`${d.deviceCode} · ${d.name}`}>
-                                            {d.deviceCode} · {d.name}
-                                        </Option>
-                                    ))}
-                                </Dropdown>
-                            </Field>
-                        )}
 
                         {textField("ip", "IP address", { placeholder: "192.168.1.100" })}
-                        {textField("username", "Username", { placeholder: "Administrator" })}
+                        <Field label="Username" {...fieldProps("username")}>
+                            <Dropdown
+                                aria-label="Username"
+                                appearance="outline"
+                                size="large"
+                                value={selectedUser?.displayName ?? formik.values.username}
+                                selectedOptions={formik.values.username ? [formik.values.username] : []}
+                                placeholder="Select a user"
+                                onOptionSelect={(_, data) =>
+                                    formik.setFieldValue("username", data.optionValue ?? "")
+                                }
+                                onBlur={() => formik.setFieldTouched("username", true)}
+                            >
+                                {users.map((u) => (
+                                    <Option
+                                        key={u.uid}
+                                        value={u.displayName}
+                                        text={`${u.displayName}`}
+                                    >
+                                        {u.displayName}
+                                    </Option>
+                                ))}
+                            </Dropdown>
+                        </Field>
                         {textField("httpPort", "HTTP port", { type: "number", placeholder: "80" })}
                         {textField("sdkPort", "SDK port", { type: "number", placeholder: "8000" })}
                         {textField("installedAt", "Installed at", { required: true, type: "datetime-local" })}
-                        {textField("removedAt", "Removed at", { type: "datetime-local" })}
 
                         <div className="device-installation-form-checkbox">
                             <Checkbox

@@ -1,16 +1,34 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-    createDevice, deleteDevice, setDeviceActivation, updateDevice,
+    createDevice, deleteDevice, saveDeviceChannels, setDeviceActivation, updateDevice,
     type DeviceInput,
 } from "./service";
-import type { IDevice } from "./model";
+import type { ChannelForm, IDevice } from "./model";
+import { channelsKeys } from "./query";
 
 export const useCreateDeviceMutation = () =>
-    useMutation({ mutationFn: (input: DeviceInput) => createDevice(input) });
-
+    useMutation({
+        mutationFn: ({
+            input,
+            channels,
+        }: {
+            input: DeviceInput;
+            channels: ChannelForm[];
+        }) => createDevice(input, channels),
+    });
 export const useUpdateDeviceMutation = () =>
-    useMutation({ mutationFn: (device: IDevice) => updateDevice(device) });
-
+    useMutation({
+        mutationFn: async ({
+            device,
+            channels,
+        }: {
+            device: IDevice;
+            channels: ChannelForm[];
+        }) => {
+            await updateDevice(device);
+            await saveDeviceChannels(device.key, channels);
+        },
+    });
 export const useToggleDeviceActivationMutation = () =>
     useMutation({
         mutationFn: ({ key, activated }: { key: string; activated: boolean }) =>
@@ -19,3 +37,14 @@ export const useToggleDeviceActivationMutation = () =>
 
 export const useDeleteDeviceMutation = () =>
     useMutation({ mutationFn: (key: string) => deleteDevice(key) });
+
+
+export const useSaveChannelsMutation = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ deviceKey, channels }: { deviceKey: string; channels: ChannelForm[] }) =>
+            saveDeviceChannels(deviceKey, channels),
+        onSuccess: (_d, { deviceKey }) =>
+            queryClient.invalidateQueries({ queryKey: channelsKeys.byDevice(deviceKey) }),
+    });
+};

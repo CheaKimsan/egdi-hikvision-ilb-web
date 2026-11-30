@@ -3,6 +3,26 @@ import { AuditUser } from "../../users/core/model";
 
 export type DeviceType = "mvr" | "camera" | "lightbar";
 
+export interface IChannel {
+    key: string;
+    channelNumber: number;
+    channelName: string;
+
+    streamUrl?: string;
+    enabled: boolean;
+
+    createdAt?: Timestamp;
+    updatedAt?: Timestamp;
+}
+
+export type ChannelForm = {
+    key: string;
+    channelNumber: string;
+    channelName: string;
+    streamUrl: string;
+    enabled: boolean;
+};
+
 export interface IDevice {
     key: string;
     deviceCode: string;

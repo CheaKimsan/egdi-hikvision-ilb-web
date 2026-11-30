@@ -3,8 +3,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { CheckmarkCircle24Filled } from "@fluentui/react-icons";
 import Header from "./components/Header";
-import { useInstallationStore } from "../../app/modules/account/device-installation/core/store";
-import { useVehicleStore } from "../../app/modules/account/vehicle/core/store";
 import { cameraFeeds } from "../constants/CameraFeeds";
 import StreamVideoLive from "../../app/modules/control-center/components/StreamVideoLive";
 import StreamSubVideo from "../../app/modules/control-center/components/StreamSubVideo";
@@ -16,12 +14,13 @@ import StreamControls from "../../app/modules/control-center/components/StreamCo
 import { useHeaderStore } from "../store/useHeaderStore";
 import { AlertToast } from "../helpers/shared/toaster/Toaster";
 import { useVehiclesQuery } from "../../app/modules/account/vehicle/core/query";
+import { useInstallationsQuery } from "../../app/modules/account/device-installation/core/query";
 
 const ControlCenter: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const installations = useInstallationStore((state) => state.rows);
+    const { data: installations = [] } = useInstallationsQuery(); // opens one listener
     const { data: vehicles = [] } = useVehiclesQuery();
     const [mainCameraId, setMainCameraId] = useState(cameraFeeds[0].id);
     const [liveSubCameras, setLiveSubCameras] = useState<Record<string, boolean>>({});
@@ -43,8 +42,7 @@ const ControlCenter: React.FC = () => {
     const offlineStreamCount = cameraFeeds.length - activeStreamCount;
     const installedVehicleCodes = new Set(
         installations
-            .filter((installation) => !installation.removedAt)
-            .map((installation) => installation.vehicleCode),
+            .map((installation) => installation.vehicleKey),
     );
     const vehicleLocation = Array.from(
         new Set(

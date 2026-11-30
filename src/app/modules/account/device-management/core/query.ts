@@ -6,7 +6,10 @@ import {
 } from "firebase/firestore";
 import { db } from "../../../../../config/firebase.config";
 import { COLLECTIONS } from "../../../../../config/firestore.constant";
-import type { IDevice } from "./model";
+import { getDeviceChannels } from "./service";
+import type { IChannel, IDevice } from "./model";
+
+/* ----------------------------- Devices ----------------------------- */
 
 export const devicesKeys = { all: ["devices"] as const };
 
@@ -39,3 +42,18 @@ export const useDevicesQuery = () => {
 
     return result;
 };
+
+/* ----------------------------- Channels ----------------------------- */
+
+export const channelsKeys = {
+    byDevice: (deviceKey: string) => ["device-channels", deviceKey] as const,
+};
+
+export const useDeviceChannelsQuery = (deviceKey: string) =>
+    useQuery<IChannel[]>({
+        queryKey: channelsKeys.byDevice(deviceKey),
+        queryFn: async () =>
+            (await getDeviceChannels(deviceKey)).sort((a, b) => a.channelNumber - b.channelNumber),
+        enabled: !!deviceKey,
+        refetchOnWindowFocus: false, // a refetch mid-edit would reset the form
+    });
