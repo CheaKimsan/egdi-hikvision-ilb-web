@@ -17,7 +17,7 @@ import CreateDeviceInstallation from "./form/CreateDeviceInstallation";
 import { Columns } from "./table/Column";
 
 const DeviceInstallationPage: React.FC = () => {
-    const { data: installations = [], isLoading } = useInstallationsQuery(); // opens one listener
+    const { data: installations = [], isLoading } = useInstallationsQuery();
     const { data: devices = [] } = useDevicesQuery();
     const { data: vehicles = [] } = useVehiclesQuery();
 
@@ -46,7 +46,6 @@ const DeviceInstallationPage: React.FC = () => {
                 device?.deviceCode, device?.name,
                 vehicle?.vehicleCode, vehicle?.name,
                 i.label, i.position, i.ip, i.username, i.notes,
-                i.removedAt ? "removed" : i.online ? "online" : "offline",
             ].some((v) => (v ?? "").toLowerCase().includes(q));
         });
     }, [installations, search, devicesByKey, vehiclesByKey]);
@@ -57,7 +56,7 @@ const DeviceInstallationPage: React.FC = () => {
             await updateMutation.mutateAsync(installation);
         } else {
             const {
-                key: _k, online: _o, lastSeen: _l,
+                key: _k, online: _o,
                 createdAt: _c, updatedAt: _u, createdBy: _cb, updatedBy: _ub,
                 ...data
             } = installation;

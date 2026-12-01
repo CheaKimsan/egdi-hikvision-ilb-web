@@ -34,6 +34,7 @@ $bp-short: 760px;
 
 
 
+
 // ---------- Mixins ----------
 @mixin mobile {
   @media (max-width: $bp-mobile) {
@@ -739,4 +740,243 @@ $bp-short: 760px;
   margin: 4px 0 12px;
   color: $channel-danger;
   font-size: 12px;
+}
+
+
+
+.installation-selector {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    z-index: 20;
+
+    &__trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 12px;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 500;
+        background: rgba(15, 15, 18, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 10px;
+        backdrop-filter: blur(8px);
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+
+        &:hover {
+            background: rgba(15, 15, 18, 0.85);
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        // soft ring for keyboard users, no red border
+        &:focus-visible {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+        }
+    }
+
+    &__dot {
+        width: 7px;
+        height: 7px;
+        background: #22c55e;
+        border-radius: 50%;
+    }
+
+    &__chevron {
+        opacity: 0.7;
+        transition: transform 0.2s ease;
+
+        &.is-open {
+            transform: rotate(180deg);
+        }
+    }
+
+    &__panel {
+        position: absolute;
+        bottom: calc(100% + 6px);
+        left: 0;
+        min-width: 100%;
+        width: max-content;
+        max-width: 240px;
+        max-height: min(240px, 50vh);
+        margin: 0;
+        padding: 4px;
+        list-style: none;
+        overflow-y: auto;
+        color: #fff;
+        background: rgba(15, 15, 18, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        animation: installation-panel-in 0.12s ease-out;
+    }
+
+    &__item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 34px;
+        padding: 0 10px;
+        color: rgba(255, 255, 255, 0.85);
+        text-align: left;
+        font-size: 13px;
+        background: transparent;
+        border: 0;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: background-color 0.12s ease;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        &.is-selected {
+            color: #fff;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.1);
+
+            svg {
+                color: #22c55e; // check mark
+            }
+        }
+    }
+
+    &__empty {
+        padding: 10px;
+        text-align: center;
+        font-size: 13px;
+        opacity: 0.6;
+    }
+}
+
+@keyframes installation-panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}.installation-selector {
+    --panel-bg: rgba(8, 14, 20, 0.35);
+    --panel-text: #e2e8f0;
+    --panel-muted: #94a3b8;
+    --panel-accent: #22c55e;
+
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    z-index: 20;
+
+    &__trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 12px;
+        color: var(--panel-text);
+        font-size: 13px;
+        font-weight: 500;
+        background: var(--panel-bg);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 10px;
+        backdrop-filter: blur(10px);
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+
+        &:hover {
+            background: rgba(8, 14, 20, 0.55);
+            border-color: rgba(148, 163, 184, 0.4);
+        }
+
+        &:focus-visible {
+            outline: none;
+            border-color: var(--panel-accent);
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+        }
+    }
+
+    &__dot {
+        width: 7px;
+        height: 7px;
+        background: var(--panel-accent);
+        border-radius: 50%;
+    }
+
+    &__chevron {
+        color: var(--panel-muted);
+        transition: transform 0.2s ease;
+
+        &.is-open {
+            transform: rotate(180deg);
+        }
+    }
+
+    &__panel {
+        position: absolute;
+        bottom: calc(100% + 6px);
+        left: 0;
+        min-width: 100%;
+        width: max-content;
+        max-width: 240px;
+        max-height: min(240px, 50vh);
+        margin: 0;
+        padding: 4px;
+        list-style: none;
+        overflow-y: auto;
+        color: var(--panel-text);
+        background: rgba(8, 14, 20, 0.75);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 10px;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    &__item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 34px;
+        padding: 0 10px;
+        color: var(--panel-muted);
+        text-align: left;
+        font-size: 13px;
+        background: transparent;
+        border: 0;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: background-color 0.12s ease, color 0.12s ease;
+
+        &:hover {
+            color: var(--panel-text);
+            background: rgba(148, 163, 184, 0.12);
+        }
+
+        &.is-selected {
+            color: var(--panel-text);
+            font-weight: 600;
+            background: rgba(34, 197, 94, 0.14);
+
+            svg {
+                color: var(--panel-accent);
+            }
+        }
+    }
+
+    &__empty {
+        padding: 10px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--panel-muted);
+    }
 }

@@ -14,14 +14,20 @@ import {
 } from "@fluentui/react-components";
 import CustomBtn from "../../../../../lib/helpers/shared/button/CustomBtn";
 import MainTable from "../../../../../lib/helpers/shared/table/MainTable";
-import { useUsersStore } from "../../users/core/store";
+import { useUsersQuery } from "../../users/core/query";
+import { useUpdateUserMutation } from "../../users/core/action";
+import {
+    useCreateRoleMutation,
+    useDeleteRoleMutation,
+    useUpdateRoleMutation,
+} from "../core/action";
 import type {
     PermissionAction,
     Role,
     RolePermission,
 } from "../core/model";
 import { permissionActions, permissionModules } from "../core/model";
-import { useRolesStore } from "../core/store";
+import { useRolesQuery } from "../core/query";
 import { Columns } from "./table/Columns";
 import SearchField from "../../../../../lib/helpers/shared/search/SearchField";
 import { UserShieldIcon } from "lucide-react";
@@ -35,16 +41,20 @@ type RoleDraft = {
 const emptyDraft: RoleDraft = { name: "", description: "", permissions: [] };
 
 const RolePage: React.FC = () => {
-    const roles = useRolesStore((state) => state.rows);
-    const addRole = useRolesStore((state) => state.addRole);
-    const updateRole = useRolesStore((state) => state.updateRole);
-    const deleteRole = useRolesStore((state) => state.deleteRole);
-    const users = useUsersStore((state) => state.rows);
+    const rolesQuery = useRolesQuery();
+    const roles = rolesQuery.data ?? [];
+    const usersQuery = useUsersQuery();
+    const users = usersQuery.data ?? [];
+    const createRoleMutation = useCreateRoleMutation();
+    const updateRoleMutation = useUpdateRoleMutation();
+    const deleteRoleMutation = useDeleteRoleMutation();
+    const updateUserMutation = useUpdateUserMutation();
     const [search, setSearch] = useState("");
     const [formOpen, setFormOpen] = useState(false);
     const [editingRole, setEditingRole] = useState<Role | null>(null);
     const [draft, setDraft] = useState<RoleDraft>(emptyDraft);
     const [formError, setFormError] = useState("");
+    const [tableError, setTableError] = useState("");
 
     const filteredRoles = useMemo(() => {
         const query = search.trim().toLowerCase();
@@ -84,7 +94,12 @@ const RolePage: React.FC = () => {
         }));
     };
 
-    const saveRole = () => {
+    const saveRole = async () => {
+        if (rolesQuery.isLoading || rolesQuery.isError) {
+            setFormError("Role data is not available. Please try again.");
+            return;
+        }
+
         const name = draft.name.trim();
         if (!name) {
             setFormError("Enter a role name.");
@@ -103,32 +118,64 @@ const RolePage: React.FC = () => {
 
         if (editingRole) {
             const updatedRole = { ...editingRole, ...draft, name };
-            updateRole(updatedRole);
-            if (editingRole.name !== name) {
-                useUsersStore.getState().rows
-                    .filter((user) => user.role === editingRole.name)
-                    .forEach((user) =>
-                        useUsersStore.getState().updateUser({
-                            ...user,
-                            role: name,
-                            updatedAt: new Date().toISOString(),
-                        }),
+            try {
+                if (editingRole.name !== name) {
+                    if (usersQuery.isLoading || usersQuery.isError) {
+                        setFormError("User assignments are not available. Please try again.");
+                        return;
+                    }
+                    const assignedUsers = users.filter((user) => user.role === editingRole.name);
+                    await Promise.all(
+                        assignedUsers.map((user) =>
+                            updateUserMutation.mutateAsync({
+                                ...user,
+                                role: name,
+                            }),
+                        ),
                     );
+                }
+                await updateRoleMutation.mutateAsync(updatedRole);
+            } catch (error) {
+                console.error("Failed to save role", error);
+                setFormError("Could not save the role or update its assigned users. Please try again.");
+                return;
             }
         } else {
-            addRole({
-                ...draft,
-                name,
-                id: `role-${Date.now()}`,
-            });
+            try {
+                await createRoleMutation.mutateAsync({
+                    name,
+                    description: draft.description.trim(),
+                    permissions: draft.permissions,
+                });
+            } catch (error) {
+                console.error("Failed to create role", error);
+                setFormError("Could not create the role. Please try again.");
+                return;
+            }
         }
         setFormOpen(false);
+    };
+
+    const handleDeleteRole = async (id: string) => {
+        setTableError("");
+        if (usersQuery.isLoading || usersQuery.isError) {
+            setTableError("Cannot verify role assignments. Please try again.");
+            return;
+        }
+        try {
+            await deleteRoleMutation.mutateAsync(id);
+        } catch (error) {
+            console.error("Failed to delete role", error);
+            setTableError("Could not delete the role. Please try again.");
+        }
     };
 
     const columns = Columns({
         users,
         onEdit: openEdit,
-        onDelete: deleteRole,
+        onDelete: (id) => {
+            void handleDeleteRole(id);
+        },
     });
 
     return (
@@ -152,12 +199,18 @@ const RolePage: React.FC = () => {
                 <SearchField value={search} onChange={setSearch} placeholder="Search roles..." />
             </div>
 
+            {(rolesQuery.isError || tableError) && (
+                <p className="role-form-error" role="alert">
+                    {tableError || "Could not load roles. Please try again."}
+                </p>
+            )}
+
             <div className="user-management-table">
                 <MainTable
                     rows={filteredRoles}
                     columns={columns}
                     rowKey={(role) => role.id}
-                    emptyText="No roles found"
+                    emptyText={rolesQuery.isLoading ? "Loading roles..." : "No roles found"}
                     pagination
                 />
             </div>
@@ -229,7 +282,14 @@ const RolePage: React.FC = () => {
                             <Button appearance="secondary" onClick={() => setFormOpen(false)}>
                                 Cancel
                             </Button>
-                            <Button appearance="primary" onClick={saveRole}>
+                            <Button
+                                appearance="primary"
+                                onClick={saveRole}
+                                disabled={rolesQuery.isLoading || rolesQuery.isError
+                                    || createRoleMutation.isPending
+                                    || updateRoleMutation.isPending
+                                    || updateUserMutation.isPending}
+                            >
                                 {editingRole ? "Save changes" : "Create role"}
                             </Button>
                         </DialogActions>
