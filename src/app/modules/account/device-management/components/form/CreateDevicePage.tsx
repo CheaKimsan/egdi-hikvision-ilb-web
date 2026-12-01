@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { useFormik } from "formik";
+import { useFormik, type FormikErrors, type FormikTouched } from "formik";
 import * as Yup from "yup";
-import { Dropdown, Field, Input, Option } from "@fluentui/react-components";
-import { ServerRegular } from "@fluentui/react-icons";
+import { Button, Dropdown, Field, Input, Option, Switch } from "@fluentui/react-components";
+import { AddRegular, DeleteRegular, ServerRegular, VideoRegular } from "@fluentui/react-icons";
 import OpenDrawer from "../../../../../../lib/helpers/shared/drawer/OpenDrawer";
 import CustomBtn from "../../../../../../lib/helpers/shared/button/CustomBtn";
 import ConfirmCreateDialog from "../../../../../../lib/helpers/shared/message/ConfirmCreateDialog";
 import ConfirmEditDialog from "../../../../../../lib/helpers/shared/message/ConfirmEditDialog";
-import type { DeviceType, IDevice } from "../../core/model";
+import type { ChannelForm, DeviceType, IDevice } from "../../core/model";
 import type { DeviceDrawerMode } from "../../core/store";
+import { useDeviceChannelsQuery } from "../../core/query";
 
 const deviceTypes: DeviceType[] = ["mvr", "camera", "lightbar"];
 
@@ -19,7 +20,10 @@ type DeviceFormValues = {
     model: string;
     serialNo: string;
     firmware: string;
+    channels: ChannelForm[];
 };
+
+type TextFieldName = Exclude<keyof DeviceFormValues, "type" | "channels">;
 
 type Props = {
     open: boolean;
@@ -27,8 +31,10 @@ type Props = {
     device: IDevice | null;
     devices: IDevice[];
     onClose: () => void;
-    onSave: (device: IDevice) => Promise<void>;
+    onSave: (device: IDevice, channels: ChannelForm[]) => Promise<void>;
 };
+
+const NO_CHANNELS: ChannelForm[] = [];
 
 const emptyValues: DeviceFormValues = {
     deviceCode: "",
@@ -37,6 +43,7 @@ const emptyValues: DeviceFormValues = {
     model: "",
     serialNo: "",
     firmware: "",
+    channels: NO_CHANNELS,
 };
 
 const titles: Record<DeviceDrawerMode, string> = {
@@ -44,6 +51,9 @@ const titles: Record<DeviceDrawerMode, string> = {
     edit: "Edit device",
     view: "Device details",
 };
+
+const STREAM_PROTOCOL = /^(rtsp|rtsps|rtmp|http|https|ws|wss):\/\/\S+$/i;
+const EMBEDDED_CREDENTIALS = /^[a-z]+:\/\/[^/@\s]+@/i;
 
 const CreateDevicePage: React.FC<Props> = ({
     open,
@@ -57,8 +67,26 @@ const CreateDevicePage: React.FC<Props> = ({
     const readOnly = mode === "view";
 
     const [pendingDevice, setPendingDevice] = useState<IDevice | null>(null);
+    const [pendingChannels, setPendingChannels] = useState<ChannelForm[]>([]);
     const [confirmCreateOpen, setConfirmCreateOpen] = useState(false);
     const [confirmEditOpen, setConfirmEditOpen] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    // Channels already saved for this device (subcollection devices/{key}/channels)
+    const channelsQuery = useDeviceChannelsQuery(device?.key ?? "");
+    const channelsReady = !device || channelsQuery.isSuccess;
+
+    const savedChannels = useMemo<ChannelForm[]>(
+        () =>
+            (channelsQuery.data ?? []).map((c) => ({
+                key: c.key,
+                channelNumber: String(c.channelNumber),
+                channelName: c.channelName ?? "",
+                streamUrl: c.streamUrl ?? "",
+                enabled: c.enabled,
+            })),
+        [channelsQuery.data],
+    );
 
     const initialValues = useMemo<DeviceFormValues>(
         () =>
@@ -70,9 +98,10 @@ const CreateDevicePage: React.FC<Props> = ({
                     model: device.model ?? "",
                     serialNo: device.serialNo ?? "",
                     firmware: device.firmware ?? "",
+                    channels: savedChannels,
                 }
                 : emptyValues,
-        [device],
+        [device, savedChannels],
     );
 
     const validationSchema = useMemo(
@@ -120,16 +149,37 @@ const CreateDevicePage: React.FC<Props> = ({
                             ),
                     ),
                 firmware: Yup.string().max(100, "Firmware must be 100 characters or fewer"),
+                channels: Yup.array().of(
+                    Yup.object({
+                        key: Yup.string(),
+                        channelName: Yup.string()
+                            .trim()
+                            .required("Channel name is required")
+                            .max(100, "100 characters or fewer"),
+                        streamUrl: Yup.string()
+                            .trim()
+                            .max(500, "500 characters or fewer")
+                            .test(
+                                "valid-url",
+                                "Use rtsp://, rtmp://, http(s):// or ws(s)://",
+                                (v) => !v || STREAM_PROTOCOL.test(v),
+                            )
+                            .test(
+                                "no-credentials",
+                                "Don't put a username or password in the URL",
+                                (v) => !v || !EMBEDDED_CREDENTIALS.test(v),
+                            ),
+                        enabled: Yup.boolean().required(),
+                    }),
+                ),
             }),
         [device?.key, devices],
     );
 
     const formik = useFormik<DeviceFormValues>({
         initialValues,
-        enableReinitialize: true,
         validationSchema,
         onSubmit: (values, { setSubmitting }) => {
-            // createdAt / updatedAt are set by the service with serverTimestamp()
             const nextDevice: IDevice = {
                 key: device?.key ?? "",
                 deviceCode: values.deviceCode.trim(),
@@ -145,6 +195,9 @@ const CreateDevicePage: React.FC<Props> = ({
                 updatedBy: device?.updatedBy,
             };
             setPendingDevice(nextDevice);
+            setPendingChannels(
+                values.channels.map((c, i) => ({ ...c, channelNumber: String(i + 1) })),
+            );
             if (isEditing) setConfirmEditOpen(true);
             else setConfirmCreateOpen(true);
             setSubmitting(false);
@@ -158,19 +211,22 @@ const CreateDevicePage: React.FC<Props> = ({
 
     const closeConfirmation = () => {
         setPendingDevice(null);
+        setPendingChannels([]);
         setConfirmCreateOpen(false);
         setConfirmEditOpen(false);
     };
 
     const confirmSave = async () => {
         if (!pendingDevice) return;
+        setSaving(true);
         try {
-            await onSave(pendingDevice);
+            await onSave(pendingDevice, pendingChannels);
             closeConfirmation();
             onClose();
         } catch (error) {
-            console.error("Save device failed", error); // swap for your toast/message component
-            closeConfirmation();
+            console.error("Save device failed", error);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -186,7 +242,7 @@ const CreateDevicePage: React.FC<Props> = ({
     };
 
     const textField = (
-        name: Exclude<keyof DeviceFormValues, "type">,
+        name: TextFieldName,
         label: string,
         options: { required?: boolean; placeholder?: string; autoFocus?: boolean } = {},
     ) => (
@@ -204,13 +260,58 @@ const CreateDevicePage: React.FC<Props> = ({
         </Field>
     );
 
+    /* ----------------------------- Channels ----------------------------- */
+
+    const channelFieldProps = (index: number, field: keyof ChannelForm) => {
+        const errors = formik.errors.channels;
+        const touched = formik.touched.channels;
+        const error = Array.isArray(errors)
+            ? (errors[index] as FormikErrors<ChannelForm> | undefined)?.[field]
+            : undefined;
+        const wasTouched = Array.isArray(touched)
+            ? (touched[index] as FormikTouched<ChannelForm> | undefined)?.[field]
+            : undefined;
+
+        return {
+            validationState: wasTouched && error ? ("error" as const) : ("none" as const),
+            validationMessage: wasTouched && typeof error === "string" ? error : undefined,
+        };
+    };
+
+    const setChannel = (index: number, patch: Partial<ChannelForm>) =>
+        formik.setFieldValue(
+            "channels",
+            formik.values.channels.map((c, i) => (i === index ? { ...c, ...patch } : c)),
+        );
+
+    const addChannel = () =>
+        formik.setFieldValue("channels", [
+            ...formik.values.channels,
+            {
+                key: "",
+                channelNumber: String(formik.values.channels.length + 1),
+                channelName: "",
+                streamUrl: "",
+                enabled: true,
+            },
+        ]);
+
+    const removeChannel = (index: number) =>
+        formik.setFieldValue(
+            "channels",
+            formik.values.channels.filter((_, i) => i !== index),
+        );
+
+    const channelsError =
+        typeof formik.errors.channels === "string" ? formik.errors.channels : undefined;
+
     return (
         <>
             <OpenDrawer
                 open={open}
                 title={titles[mode]}
                 titleIcon={<ServerRegular />}
-                width={620}
+                width={720}
                 className="user-form-drawer device-form-drawer"
                 onClose={onClose}
                 footer={
@@ -228,8 +329,10 @@ const CreateDevicePage: React.FC<Props> = ({
                                 type="submit"
                                 label={isEditing ? "Save changes" : "Create device"}
                                 form="device-form"
-                                disabled={!formik.dirty || !formik.isValid || formik.isSubmitting}
-                                loading={formik.isSubmitting}
+                                disabled={
+                                    !formik.dirty || !formik.isValid || saving || !channelsReady
+                                }
+                                loading={saving}
                                 size="medium"
                             />
                         </>
@@ -275,6 +378,114 @@ const CreateDevicePage: React.FC<Props> = ({
                         {textField("serialNo", "Serial number")}
                         {textField("firmware", "Firmware")}
                     </div>
+
+                    <div className="channel-section-header">
+                        <div className="channel-section-title">
+                            <VideoRegular fontSize={20} />
+                            <h3>Stream channels</h3>
+                            <span className="channel-count">{formik.values.channels.length}</span>
+                        </div>
+
+                        {!readOnly && (
+                            <CustomBtn
+                                label="Add Channel"
+                                size="small"
+                                icon={<AddRegular />}
+                                disabled={!channelsReady}
+                                onClick={addChannel}
+                            />
+                        )}
+                    </div>
+
+                    {device && !channelsQuery.isSuccess && (
+                        <p className="device-form-hint">Loading channels…</p>
+                    )}
+
+                    {channelsReady && formik.values.channels.length === 0 && (
+                        <div className="channel-empty">
+                            <VideoRegular fontSize={28} />
+                            <p>No channels yet</p>
+                            {!readOnly && <span>Click "Add channel" to configure a stream.</span>}
+                        </div>
+                    )}
+
+                    {formik.values.channels.map((channel, index) => (
+                        <div
+                            className={`channel-card ${channel.enabled ? "" : "channel-card--disabled"}`}
+                            key={channel.key || `new-${index}`}
+                        >
+                            <div className="channel-card-header">
+                                <div className="channel-card-title">
+                                    <span className="channel-badge">CH {index + 1}</span>
+                                    <span className="channel-card-name">
+                                        {channel.channelName.trim() || "Untitled channel"}
+                                    </span>
+                                </div>
+
+                                <div className="channel-card-actions">
+                                    <Switch
+                                        disabled={readOnly}
+                                        checked={channel.enabled}
+                                        label={channel.enabled ? "Enabled" : "Disabled"}
+                                        onChange={(_, d) => setChannel(index, { enabled: d.checked })}
+                                    />
+                                    {!readOnly && (
+                                        <Button
+                                            appearance="subtle"
+                                            size="small"
+                                            icon={<DeleteRegular />}
+                                            aria-label={`Remove channel ${index + 1}`}
+                                            onClick={() => removeChannel(index)}
+                                        />
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="channel-card-grid">
+                                <Field
+                                    label="Channel name"
+                                    required
+                                    {...channelFieldProps(index, "channelName")}
+                                >
+                                    <Input
+                                        disabled={readOnly}
+                                        appearance="outline"
+                                        size="large"
+                                        placeholder="Front camera"
+                                        value={channel.channelName}
+                                        onChange={(_, d) =>
+                                            setChannel(index, { channelName: d.value })
+                                        }
+                                        onBlur={() =>
+                                            formik.setFieldTouched(`channels.${index}.channelName`, true)
+                                        }
+                                    />
+                                </Field>
+
+                                <Field
+                                    label="Stream URL"
+                                    hint="Address Stream URL"
+                                    {...channelFieldProps(index, "streamUrl")}
+                                >
+                                    <Input
+                                        disabled={readOnly}
+                                        appearance="outline"
+                                        size="large"
+                                        placeholder="http://192.168.1.100:554/Streaming/Channels/101"
+                                        value={channel.streamUrl}
+                                        onChange={(_, d) =>
+                                            setChannel(index, { streamUrl: d.value })
+                                        }
+                                        onBlur={() =>
+                                            formik.setFieldTouched(`channels.${index}.streamUrl`, true)
+                                        }
+                                    />
+                                </Field>
+                            </div>
+                        </div>
+                    ))}
+
+                    {channelsError && <p className="device-form-error">{channelsError}</p>}
                 </form>
             </OpenDrawer>
 

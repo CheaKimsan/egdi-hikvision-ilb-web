@@ -30,7 +30,7 @@ export const createInstallation = async (input: InstallationInput): Promise<stri
 export const updateInstallation = async (installation: IInstallation): Promise<void> => {
     const audit = await getCurrentAuditUser();
     const {
-        key, online, lastSeen, createdAt, createdBy, updatedAt, updatedBy, ...data
+        key, online, createdAt, createdBy, updatedAt, updatedBy, ...data
     } = installation;
     await updateDoc(doc(db, COLLECTIONS.INSTALLATIONS, key), {
         ...data,

@@ -3,8 +3,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { CheckmarkCircle24Filled } from "@fluentui/react-icons";
 import Header from "./components/Header";
-import { useInstallationStore } from "../../app/modules/account/device-installation/core/store";
-import { useVehicleStore } from "../../app/modules/account/vehicle/core/store";
 import { cameraFeeds } from "../constants/CameraFeeds";
 import StreamVideoLive from "../../app/modules/control-center/components/StreamVideoLive";
 import StreamSubVideo from "../../app/modules/control-center/components/StreamSubVideo";
@@ -16,18 +14,23 @@ import StreamControls from "../../app/modules/control-center/components/StreamCo
 import { useHeaderStore } from "../store/useHeaderStore";
 import { AlertToast } from "../helpers/shared/toaster/Toaster";
 import { useVehiclesQuery } from "../../app/modules/account/vehicle/core/query";
+import { useInstallationsQuery } from "../../app/modules/account/device-installation/core/query";
+import { useDevicesQuery } from "../../app/modules/account/device-management/core/query";
+import InstallationSelector from "../../app/modules/control-center/components/DeviceSelector";
 
 const ControlCenter: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const installations = useInstallationStore((state) => state.rows);
+    const { data: installations = [] } = useInstallationsQuery(); // opens one listener
     const { data: vehicles = [] } = useVehiclesQuery();
+    const { data: devices = [] } = useDevicesQuery();
     const [mainCameraId, setMainCameraId] = useState(cameraFeeds[0].id);
     const [liveSubCameras, setLiveSubCameras] = useState<Record<string, boolean>>({});
     const [isMainCameraLive, setIsMainCameraLive] = useState(false);
     const [showLoginToast, setShowLoginToast] = useState(false);
-    const { data: gps } = useGpsStatus("TVJ860-GIR");
+    const [selectedInstallationKey, setSelectedInstallationKey] = useState<string | null>(null);
+    const { data: gps } = useGpsStatus("TVJ860-GIR"); // TODO: use the selected installation's GPS device id
     const mainCamera = cameraFeeds.find((camera) => camera.id === mainCameraId) ?? cameraFeeds[0];
     const subCameras = cameraFeeds.filter((camera) => camera.id !== mainCamera.id);
 
@@ -41,15 +44,30 @@ const ControlCenter: React.FC = () => {
     const activeStreamCount = (isMainCameraLive ? 1 : 0)
         + subCameras.filter((camera) => liveSubCameras[camera.id]).length;
     const offlineStreamCount = cameraFeeds.length - activeStreamCount;
-    const installedVehicleCodes = new Set(
-        installations
-            .filter((installation) => !installation.removedAt)
-            .map((installation) => installation.vehicleCode),
+
+    const selectedInstallation = installations.find(
+        (installation) => installation.key === selectedInstallationKey,
+    );
+    const selectedDevice = devices.find(
+        (device) => device.key === selectedInstallation?.deviceKey,
+    );
+    const selectedDeviceName = selectedDevice?.name
+        || selectedInstallation?.label
+        || selectedDevice?.deviceCode
+        || "Select device";
+
+    // location follows the selected installation (falls back to all installations)
+    const locationSource = selectedInstallation ? [selectedInstallation] : installations;
+    const installedVehicleKeys = new Set(
+        locationSource.map((installation) => installation.vehicleKey),
     );
     const vehicleLocation = Array.from(
         new Set(
-            Array.from(installedVehicleCodes, (vehicleCode) =>
-                vehicles.find((vehicle) => vehicle.vehicleCode === vehicleCode)?.province,
+            Array.from(installedVehicleKeys, (vehicleKey) =>
+                vehicles.find(
+                    (vehicle) =>
+                        vehicle.key === vehicleKey || vehicle.vehicleCode === vehicleKey,
+                )?.province,
             ).filter((province): province is string => Boolean(province)),
         ),
     ).join(", ") || "N/A";
@@ -58,8 +76,12 @@ const ControlCenter: React.FC = () => {
         setIsMainCameraLive(false);
     }, [mainCameraId]);
 
-    // Show the toast once right after a real login, then clear the router
-    // state so a page refresh doesn't show it again.
+    useEffect(() => {
+        if (!selectedInstallationKey && installations.length > 0) {
+            setSelectedInstallationKey(installations[0].key);
+        }
+    }, [installations, selectedInstallationKey]);
+
     useEffect(() => {
         const state = location.state as { LoggedIn?: boolean } | null;
         if (state?.LoggedIn) {
@@ -121,6 +143,7 @@ const ControlCenter: React.FC = () => {
 
                 <StreamFeedSummary
                     cameraCount={cameraFeeds.length}
+                    deviceName={selectedDeviceName}
                     location={vehicleLocation}
                     activeCount={activeStreamCount}
                     offlineCount={offlineStreamCount}
@@ -128,11 +151,23 @@ const ControlCenter: React.FC = () => {
 
                 <StreamGpsOverlay gps={gps} speedLimitKph={100} />
 
+                <InstallationSelector
+                    installations={installations}
+                    devices={devices}
+                    selectedKey={selectedInstallationKey}
+                    onSelect={setSelectedInstallationKey}
+                />
+
                 <StreamControls controls={controls} isLive={isMainCameraLive} />
 
                 <StreamSubVideo
                     cameras={subCameras}
                     liveByCameraId={liveSubCameras}
+                    timestamp={
+                        selectedInstallation?.updatedAt?.toDate()
+                        ?? selectedInstallation?.installedAt?.toDate()
+                        ?? null
+                    }
                     onSelect={setMainCameraId}
                     onStreamStatusChange={(cameraId, isLive) =>
                         setLiveSubCameras((current) => ({ ...current, [cameraId]: isLive }))

@@ -1,4 +1,4 @@
-import { formatDateTime, formatRelativeTime } from "../../../../../../lib/helpers/services/fmtDateTime";
+import { formatDateTime } from "../../../../../../lib/helpers/services/fmtDateTime";
 import type { Column as TableColumn } from "../../../../../../lib/helpers/shared/table/MainTable";
 import type { IDevice } from "../../../device-management/core/model";
 import type { IVehicle } from "../../../vehicle/core/model";
@@ -34,30 +34,24 @@ export function Columns({
                 return v ? `${v.name}` : "Deleted vehicle";
             },
         },
-        { key: "label", title: "Label", dataIndex: "label" },
-        { key: "position", title: "Position", dataIndex: "position" },
         {
-            key: "parent",
-            title: "Parent MVR",
-            render: (i) =>
-                i.parentDeviceKey
-                    ? devicesByKey.get(i.parentDeviceKey)?.name ?? "Deleted device"
-                    : <Dash />,
-        },
-        { key: "ip", title: "IP address", render: (i) => i.ip || <Dash /> },
-        {
-            key: "connection",
-            title: "Connection",
-            render: (i) => {
-                const label = i.removedAt ? "Removed" : i.online ? "Online" : "Offline";
-                const cls = !i.removedAt && i.online ? "Active" : "Inactive";
-                return <span className={`status-badge ${cls}`}>{label}</span>;
-            },
+            key: "label",
+            title: "Label",
+            dataIndex: "label"
         },
         {
-            key: "lastSeen", title:
-                "Last seen",
-            render: (i) => formatRelativeTime(i.lastSeen)
+            key: "username",
+            title: "Username",
+            render: (i) => i.username || <Dash />
+        },
+        {
+            key: "position",
+            title: "Position",
+            dataIndex: "position"
+        },
+        {
+            key: "ip",
+            title: "IP address", render: (i) => i.ip || <Dash />
         },
         {
             key: "installedAt",

@@ -1,7 +1,11 @@
 import { formatDateTime } from "../../../../../../lib/helpers/services/fmtDateTime";
 import type { Column } from "../../../../../../lib/helpers/shared/table/MainTable";
-import type { IDevice } from "../../core/model";
+import type { IChannel, IDevice } from "../../core/model";
 import ActionCell from "./ActionCell";
+
+type DeviceWithChannels = IDevice & {
+    channels?: IChannel[];
+};
 
 type Handlers = {
     onEdit: (row: IDevice) => void;
@@ -11,7 +15,11 @@ type Handlers = {
 
 const Dash = () => <span className="cell-dash">—</span>;
 
-export function Columns({ onEdit, onDelete, onToggleActivation }: Handlers): Column<IDevice>[] {
+export function Columns({
+    onEdit,
+    onDelete,
+    onToggleActivation,
+}: Handlers): Column<DeviceWithChannels>[] {
     return [
         {
             key: "No",
@@ -46,11 +54,6 @@ export function Columns({ onEdit, onDelete, onToggleActivation }: Handlers): Col
             render: (d) => d.serialNo || <Dash />
         },
         {
-            key: "firmware",
-            title: "Firmware",
-            render: (d) => d.firmware || <Dash />
-        },
-        {
             key: "activation",
             title: "Activation",
             align: "left",
@@ -63,6 +66,7 @@ export function Columns({ onEdit, onDelete, onToggleActivation }: Handlers): Col
         {
             key: "createdAt",
             title: "Created At",
+            width: 180,
             render: (d) => formatDateTime(d.createdAt)
         },
         {

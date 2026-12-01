@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Expand } from "lucide-react";
 import { Tooltip } from "@fluentui/react-components";
 import { CameraFeed } from "../../../../lib/constants/CameraFeeds";
@@ -7,6 +6,7 @@ import StreamVideoLive from "./StreamVideoLive";
 type StreamSubVideoProps = {
     cameras: CameraFeed[];
     liveByCameraId: Record<string, boolean>;
+    timestamp: Date | null;
     onSelect: (cameraId: string) => void;
     onStreamStatusChange: (cameraId: string, isLive: boolean) => void;
 };
@@ -24,17 +24,11 @@ const timestampFormatter = new Intl.DateTimeFormat("en-GB", {
 const StreamSubVideo: React.FC<StreamSubVideoProps> = ({
     cameras,
     liveByCameraId,
+    timestamp,
     onSelect,
     onStreamStatusChange,
 }) => {
-    const [timestamp, setTimestamp] = useState(() => new Date());
-
-    useEffect(() => {
-        const timer = window.setInterval(() => setTimestamp(new Date()), 1000);
-        return () => window.clearInterval(timer);
-    }, []);
-
-    const timestampLabel = timestampFormatter.format(timestamp);
+    const timestampLabel = timestamp ? timestampFormatter.format(timestamp) : null;
 
     return (
         <section className="control-center-sub-cameras" aria-label="Other camera feeds">
@@ -56,7 +50,7 @@ const StreamSubVideo: React.FC<StreamSubVideoProps> = ({
                             onStreamStatusChange={(live) => onStreamStatusChange(camera.id, live)}
                         />
 
-                        {isLive && (
+                        {isLive && timestamp && timestampLabel && (
                             <div className="control-center-sub-camera-status">
                                 <time
                                     className="control-center-sub-camera-timestamp"

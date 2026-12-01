@@ -15,7 +15,7 @@ import CustomBtn from "../../../../../../lib/helpers/shared/button/CustomBtn";
 import { useUsersStore, type UserDrawerMode } from "../../core/store";
 import { useUsersQuery } from "../../core/query";
 import { useCreateUserMutation, useUpdateUserMutation } from "../../core/action";
-import { useRolesStore } from "../../../roles/core/store";
+import { useRolesQuery } from "../../../roles/core/query";
 import ConfirmCreateDialog from "../../../../../../lib/helpers/shared/message/ConfirmCreateDialog";
 import ConfirmEditDialog from "../../../../../../lib/helpers/shared/message/ConfirmEditDialog";
 import { statusOptions } from "../../../../../../lib/constants/Status";
@@ -43,7 +43,8 @@ const splitName = (displayName: string) => {
 const CreateUserPage: React.FC = () => {
     const drawer = useUsersStore((state) => state.drawer);
     const closeDrawer = useUsersStore((state) => state.closeDrawer);
-    const roles = useRolesStore((state) => state.rows);
+    const rolesQuery = useRolesQuery();
+    const roles = rolesQuery.data ?? [];
     const userRoles = useMemo(() => roles.map((role) => role.name), [roles]);
 
     const { data: users = [] } = useUsersQuery();
@@ -412,7 +413,7 @@ const CreateUserPage: React.FC = () => {
                                     formik.setFieldTouched("role", true);
                                 }}
                                 onBlur={() => formik.setFieldTouched("role", true)}
-                                disabled={isView}
+                                disabled={isView || rolesQuery.isLoading || rolesQuery.isError}
                             >
                                 {userRoles.map((role) => (
                                     <Option key={role} value={role}>
@@ -420,6 +421,12 @@ const CreateUserPage: React.FC = () => {
                                     </Option>
                                 ))}
                             </Dropdown>
+                            {rolesQuery.isError && (
+                                <span role="alert">Could not load roles. Try again later.</span>
+                            )}
+                            {rolesQuery.isSuccess && roles.length === 0 && (
+                                <span>No roles are available. Create a role first.</span>
+                            )}
                         </Field>
 
                         <Field

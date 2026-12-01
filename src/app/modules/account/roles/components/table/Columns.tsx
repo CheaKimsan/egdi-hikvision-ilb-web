@@ -11,8 +11,23 @@ type Handlers = {
 
 export function Columns({ users, onEdit, onDelete }: Handlers): Column<Role>[] {
     return [
-        { key: "name", title: "Role name", dataIndex: "name" },
-        { key: "description", title: "Description", dataIndex: "description" },
+        {
+            key: "No",
+            title: "No",
+            align: "center",
+            width: 60, // Slightly smaller width for just numbers
+            render: (_row, index) => index + 1,
+        },
+        {
+            key: "name",
+            title: "Role name",
+            dataIndex: "name"
+        },
+        {
+            key: "description",
+            title: "Description",
+            dataIndex: "description"
+        },
         {
             key: "permissions",
             title: "Permissions",

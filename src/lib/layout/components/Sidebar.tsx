@@ -17,7 +17,7 @@ const Sidebar: React.FC = () => {
     const { user } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
-    const displayName = user?.displayName ?? user?.username ?? "User";
+    const displayName = user?.displayName ?? user?.displayName ?? "User";
     const setActiveItem = useSidebarStore((state) => state.setActiveItem);
     const isCollapsed = useSidebarStore((state) => state.isCollapsed);
     const toggleCollapsed = useSidebarStore((state) => state.toggleCollapsed);
@@ -98,7 +98,7 @@ const Sidebar: React.FC = () => {
                 <Avatar
                     name={displayName}
                     size={40}
-                    image={user?.avatarUrl ? { src: user.avatarUrl } : undefined}
+                    image={user?.avatar ? { src: user.avatar } : undefined}
                 />
                 <div className="app-sidebar-user-details">
                     <span className="app-sidebar-user-name">{displayName}</span>
