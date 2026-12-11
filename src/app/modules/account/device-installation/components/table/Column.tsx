@@ -19,6 +19,13 @@ export function Columns({
 }: Handlers): TableColumn<IInstallation>[] {
     return [
         {
+            key: "No",
+            title: "No",
+            align: "left",
+            width: 60, // Slightly smaller width for just numbers
+            render: (_row, index) => index + 1,
+        },
+        {
             key: "device",
             title: "Device",
             render: (i) => {

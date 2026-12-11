@@ -1,5 +1,5 @@
 import {
-    collection, doc, getDocs, serverTimestamp, updateDoc, writeBatch,
+    collection, deleteField, doc, getDocs, serverTimestamp, updateDoc, writeBatch,
 } from "firebase/firestore";
 import { db } from "../../../../../config/firebase.config";
 import { COLLECTIONS } from "../../../../../config/firestore.constant";
@@ -8,6 +8,10 @@ import type { ChannelForm, IChannel, IDevice } from "./model";
 
 export type DeviceInput = Omit<IDevice, "key">;
 
+const stripDeviceCode = <T extends object>(input: T) => {
+    const { deviceCode: _deviceCode, ...data } = input as T & { deviceCode?: unknown };
+    return data;
+};
 
 const deviceRef = (key: string) => doc(db, COLLECTIONS.DEVICES, key);
 const channelsRef = (deviceKey: string) =>
@@ -24,7 +28,7 @@ export const createDevice = async (
     const batch = writeBatch(db);
 
     batch.set(ref, {
-        ...input,
+        ...stripDeviceCode(input),
         key: ref.id,
         createdAt: serverTimestamp(),
         createdBy: audit,
@@ -57,7 +61,8 @@ export const updateDevice = async (device: IDevice): Promise<void> => {
     const audit = await getCurrentAuditUser();
     const { key, createdAt, createdBy, updatedAt, updatedBy, ...data } = device;
     await updateDoc(deviceRef(key), {
-        ...data,
+        ...stripDeviceCode(data),
+        deviceCode: deleteField(),
         updatedAt: serverTimestamp(),
         updatedBy: audit,
     });

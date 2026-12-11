@@ -267,7 +267,7 @@ const CreateDeviceInstallation: React.FC<Props> = ({
                                 aria-label="Device"
                                 appearance="outline"
                                 size="large"
-                                value={selectedDevice ? `${selectedDevice.deviceCode} · ${selectedDevice.name}` : ""}
+                                value={selectedDevice ? selectedDevice.name : ""}
                                 selectedOptions={formik.values.deviceKey ? [formik.values.deviceKey] : []}
                                 placeholder="Select a device"
                                 onOptionSelect={(_, data) => {
@@ -285,10 +285,10 @@ const CreateDeviceInstallation: React.FC<Props> = ({
                                     <Option
                                         key={d.key}
                                         value={d.key}
-                                        text={`${d.deviceCode} · ${d.name}`}
+                                        text={d.name}
                                         disabled={usedDeviceKeys.has(d.key)}
                                     >
-                                        {d.deviceCode} · {d.name} ({d.type.toUpperCase()})
+                                        {d.name} ({d.type.toUpperCase()})
                                     </Option>
                                 ))}
                             </Dropdown>

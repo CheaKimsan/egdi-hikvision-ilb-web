@@ -15,7 +15,7 @@ export function Columns({ users, onEdit, onDelete }: Handlers): Column<Role>[] {
             key: "No",
             title: "No",
             align: "center",
-            width: 60, // Slightly smaller width for just numbers
+            width: 60,
             render: (_row, index) => index + 1,
         },
         {

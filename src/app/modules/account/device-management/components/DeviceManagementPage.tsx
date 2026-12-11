@@ -91,7 +91,6 @@ const DeviceManagementPage: React.FC = () => {
             if (!q) return true;
 
             return [
-                d.deviceCode,
                 d.name,
                 d.type,
                 d.model,

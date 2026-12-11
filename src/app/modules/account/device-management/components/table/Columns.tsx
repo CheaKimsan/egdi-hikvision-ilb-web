@@ -29,11 +29,6 @@ export function Columns({
             render: (_row, index) => index + 1,
         },
         {
-            key: "deviceCode",
-            title: "Device Code.",
-            dataIndex: "deviceCode",
-        },
-        {
             key: "name",
             title: "Device name",
             dataIndex: "name"
@@ -52,6 +47,11 @@ export function Columns({
             key: "serialNo",
             title: "Serial No.",
             render: (d) => d.serialNo || <Dash />
+        },
+        {
+            key: "firmware",
+            title: "Firmware Version",
+            render: (d) => d.firmware || <Dash />
         },
         {
             key: "activation",
