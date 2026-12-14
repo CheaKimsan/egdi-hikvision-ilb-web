@@ -1,8 +1,10 @@
-import { ArrowRight, Camera, Cpu, Radio, VideoOff } from "lucide-react";
+import { ArrowRight, Camera, Cpu, MapPin, Radio, VideoOff } from "lucide-react";
 import { useState } from "react";
 import { cameraFeeds } from "../constants/CameraFeeds";
 import Header from "./components/Header";
 import { useDevicesQuery } from "../../app/modules/account/device-management/core/query";
+import { useInstallationsQuery } from "../../app/modules/account/device-installation/core/query";
+import { useVehiclesQuery } from "../../app/modules/account/vehicle/core/query";
 import { useNavigate } from "react-router-dom";
 
 type VideoState = "connecting" | "streaming" | "paused" | "offline";
@@ -10,6 +12,16 @@ type VideoState = "connecting" | "streaming" | "paused" | "offline";
 const ControlCenter: React.FC = () => {
     const [videoStates, setVideoStates] = useState<Record<string, VideoState>>({});
     const { data: devices = [], isLoading, isError } = useDevicesQuery();
+    const {
+        data: installations = [],
+        isLoading: isInstallationsLoading,
+        isError: isInstallationsError,
+    } = useInstallationsQuery();
+    const {
+        data: vehicles = [],
+        isLoading: isVehiclesLoading,
+        isError: isVehiclesError,
+    } = useVehiclesQuery();
     const navigate = useNavigate();
     const demoVideos = cameraFeeds.filter((camera) => camera.src);
     const activatedDevices = devices.filter((device) => device.activated);
@@ -36,6 +48,22 @@ const ControlCenter: React.FC = () => {
                         const preview = demoVideos.length
                             ? demoVideos[index % demoVideos.length]
                             : undefined;
+                        const installation = installations.find(
+                            (item) => item.deviceKey === device.key,
+                        );
+                        const vehicle = installation
+                            ? vehicles.find(
+                                (item) =>
+                                    item.key === installation.vehicleKey
+                                    || item.vehicleCode === installation.vehicleKey,
+                            )
+                            : undefined;
+                        const vehicleLocation =
+                            isInstallationsLoading || isVehiclesLoading
+                                ? "Loading vehicle location…"
+                                : isInstallationsError || isVehiclesError
+                                    ? "Vehicle location unavailable"
+                                    : vehicle?.province || "Vehicle location not set";
                         const state: VideoState = videoStates[device.key]
                             ?? (preview?.src ? "connecting" : "offline");
                         const statusLabel = {
@@ -80,7 +108,8 @@ const ControlCenter: React.FC = () => {
                                                 {statusLabel}
                                             </span>
                                             <span className="control-center-demo-camera-id">
-                                                {device.serialNo || device.type.toUpperCase()}
+                                                <MapPin size={13} aria-hidden="true" />
+                                                {vehicleLocation}
                                             </span>
                                         </>
                                     )}
@@ -106,7 +135,7 @@ const ControlCenter: React.FC = () => {
                                     type="button"
                                     className="control-center-demo-open-button"
                                     onClick={() =>
-                                        navigate(`/control-center/${encodeURIComponent(device.key)}/controlcenter-detail`)
+                                        navigate(`/${encodeURIComponent(device.key)}/control-center`)
                                     }
                                 >
                                     Open device

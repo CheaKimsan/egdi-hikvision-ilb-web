@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import { CarFront, ChevronDown, Gauge, X } from "lucide-react";
 import { CheckmarkCircle24Filled } from "@fluentui/react-icons";
 import Header from "./components/Header";
 import { cameraFeeds } from "../constants/CameraFeeds";
@@ -9,8 +9,6 @@ import StreamSubVideo from "../../app/modules/control-center/components/StreamSu
 import StreamFeedSummary from "../../app/modules/control-center/components/StreamFeedSummary";
 import StreamGpsOverlay from "../../app/modules/control-center/components/GpsOverlay";
 import { useGpsStatus } from "../../app/modules/control-center/core/useGpsStatus";
-import { useVideoControls } from "../../app/modules/control-center/core/useVideoControl";
-import StreamControls from "../../app/modules/control-center/components/StreamControl";
 import { useHeaderStore } from "../store/useHeaderStore";
 import { AlertToast } from "../helpers/shared/toaster/Toaster";
 import { useVehiclesQuery } from "../../app/modules/account/vehicle/core/query";
@@ -18,6 +16,8 @@ import { useInstallationsQuery } from "../../app/modules/account/device-installa
 import { useDevicesQuery } from "../../app/modules/account/device-management/core/query";
 
 const ControlCenterDetail: React.FC = () => {
+    const speedLimitKph = 100;
+    const demoDetectedPlate = "2A-1234";
     const location = useLocation();
     const navigate = useNavigate();
     const { deviceKey } = useParams<{ deviceKey: string }>();
@@ -28,8 +28,10 @@ const ControlCenterDetail: React.FC = () => {
     const [mainCameraId, setMainCameraId] = useState(cameraFeeds[0].id);
     const [liveSubCameras, setLiveSubCameras] = useState<Record<string, boolean>>({});
     const [isMainCameraLive, setIsMainCameraLive] = useState(false);
+    const [showDetectionEvent, setShowDetectionEvent] = useState(false);
+    const [speedEventKph, setSpeedEventKph] = useState<number | null>(null);
     const [showLoginToast, setShowLoginToast] = useState(false);
-    const { data: gps } = useGpsStatus("TVJ860-GIR"); // TODO: use the selected installation's GPS device id
+    const { data: gps } = useGpsStatus("TVJ860-GIR");
     const mainCamera = cameraFeeds.find((camera) => camera.id === mainCameraId) ?? cameraFeeds[0];
     const subCameras = cameraFeeds.filter((camera) => camera.id !== mainCamera.id);
 
@@ -38,7 +40,8 @@ const ControlCenterDetail: React.FC = () => {
     const closeHeader = useHeaderStore((state) => state.close);
 
     const monitorRef = useRef<HTMLElement>(null);
-    const controls = useVideoControls(monitorRef, mainCamera.id);
+    const wasOverSpeedLimit = useRef(false);
+    const speedEventTimeout = useRef<number | null>(null);
     const activeStreamCount = (isMainCameraLive ? 1 : 0)
         + subCameras.filter((camera) => liveSubCameras[camera.id]).length;
     const offlineStreamCount = cameraFeeds.length - activeStreamCount;
@@ -72,6 +75,45 @@ const ControlCenterDetail: React.FC = () => {
     useEffect(() => {
         setIsMainCameraLive(false);
     }, [mainCamera.id]);
+
+    useEffect(() => {
+        setShowDetectionEvent(false);
+        let dismissTimeout: number | undefined;
+        const showDemoDetection = () => {
+            setShowDetectionEvent(true);
+            window.clearTimeout(dismissTimeout);
+            dismissTimeout = window.setTimeout(() => setShowDetectionEvent(false), 5000);
+        };
+        const firstEventTimeout = window.setTimeout(showDemoDetection, 3500);
+        const eventInterval = window.setInterval(showDemoDetection, 15000);
+
+        return () => {
+            window.clearTimeout(firstEventTimeout);
+            window.clearInterval(eventInterval);
+            window.clearTimeout(dismissTimeout);
+        };
+    }, [mainCamera.id]);
+
+    useEffect(() => {
+        const isOverSpeedLimit =
+            gps?.state !== "failed" && gps !== undefined && gps.speedKph > speedLimitKph;
+
+        if (!isOverSpeedLimit) {
+            wasOverSpeedLimit.current = false;
+            return;
+        }
+        if (wasOverSpeedLimit.current || !gps) return;
+
+        wasOverSpeedLimit.current = true;
+        setSpeedEventKph(gps.speedKph);
+        window.clearTimeout(speedEventTimeout.current ?? undefined);
+        speedEventTimeout.current = window.setTimeout(() => setSpeedEventKph(null), 6000);
+    }, [gps, speedLimitKph]);
+
+    useEffect(
+        () => () => window.clearTimeout(speedEventTimeout.current ?? undefined),
+        [],
+    );
 
     useEffect(() => {
         const state = location.state as { LoggedIn?: boolean } | null;
@@ -114,6 +156,59 @@ const ControlCenterDetail: React.FC = () => {
                     variant="main"
                     onStreamStatusChange={setIsMainCameraLive}
                 />
+                {showDetectionEvent && isMainCameraLive && (
+                    <>
+                        <div className="camera-detection-box" aria-hidden="true">
+                            <span>DEMO · {demoDetectedPlate}</span>
+                        </div>
+                    </>
+                )}
+                {speedEventKph !== null && isMainCameraLive && (
+                    <div className="camera-speed-marker" role="status">
+                        <Gauge size={14} aria-hidden="true" />
+                        DEMO · {speedEventKph} km/h
+                    </div>
+                )}
+                {isMainCameraLive && (showDetectionEvent || speedEventKph !== null) && (
+                    <div className="camera-event-stack" aria-live="polite">
+                        {showDetectionEvent && (
+                            <div className="camera-event-toast camera-detection-toast" role="status">
+                                <CarFront size={20} aria-hidden="true" />
+                                <div>
+                                    <strong>Demo detection event</strong>
+                                    <span>
+                                        Plate {demoDetectedPlate} detected · {mainCamera.id}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    aria-label="Dismiss vehicle detection event"
+                                    onClick={() => setShowDetectionEvent(false)}
+                                >
+                                    <X size={16} aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
+                        {speedEventKph !== null && (
+                            <div className="camera-event-toast camera-speed-toast" role="status">
+                                <Gauge size={20} aria-hidden="true" />
+                                <div>
+                                    <strong>Demo speed alert</strong>
+                                    <span>
+                                        {speedEventKph} km/h · Limit {speedLimitKph} km/h · {mainCamera.id}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    aria-label="Dismiss speed alert"
+                                    onClick={() => setSpeedEventKph(null)}
+                                >
+                                    <X size={16} aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
                 <div className="stream-brackets" aria-hidden="true">
                     <span className="stream-bracket stream-bracket--top-left" />
                     <span className="stream-bracket stream-bracket--top-right" />
@@ -140,10 +235,9 @@ const ControlCenterDetail: React.FC = () => {
                     offlineCount={offlineStreamCount}
                 />
 
-                <StreamGpsOverlay gps={gps} speedLimitKph={100} />
+                <StreamGpsOverlay gps={gps} speedLimitKph={speedLimitKph} />
 
-
-                <StreamControls controls={controls} isLive={isMainCameraLive} />
+                {/* <StreamControls controls={controls} isLive={isMainCameraLive} /> */}
 
                 <StreamSubVideo
                     cameras={subCameras}
