@@ -10,7 +10,6 @@ export type InstallationOption = {
 export type DeviceOption = {
     key: string;
     name?: string;
-    deviceCode?: string;
 };
 
 type Props = {
@@ -35,11 +34,9 @@ const InstallationSelector: React.FC<Props> = ({
                 const device = devices.find((d) => d.key === installation.deviceKey);
                 return {
                     key: installation.key,
-                    // device name first, then the installation label, then the device code
                     name:
                         device?.name ||
                         installation.label ||
-                        device?.deviceCode ||
                         "Unnamed device",
                 };
             }),

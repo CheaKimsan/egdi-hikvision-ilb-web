@@ -43,7 +43,7 @@ const DeviceInstallationPage: React.FC = () => {
             const device = devicesByKey.get(i.deviceKey);
             const vehicle = vehiclesByKey.get(i.vehicleKey);
             return [
-                device?.deviceCode, device?.name,
+                device?.name,
                 vehicle?.vehicleCode, vehicle?.name,
                 i.label, i.position, i.ip, i.username, i.notes,
             ].some((v) => (v ?? "").toLowerCase().includes(q));

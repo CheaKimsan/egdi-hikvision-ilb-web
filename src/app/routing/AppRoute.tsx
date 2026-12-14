@@ -13,10 +13,12 @@ import RolePage from "../modules/account/roles/components/RolePage";
 import DeviceManagementPage from "../modules/account/device-management/components/DeviceManagementPage";
 import VehiclePage from "../modules/account/vehicle/components/VehiclePage";
 import DeviceInstallationPage from "../modules/account/device-installation/components/DeviceInstallationPage";
-import ControlCenter from "../../lib/layout/ControlCenter";
+import ControlCenterDetail from "../../lib/layout/ControlCenterDetail";
 import ForgotPasswordPage from "../modules/auth/components/ForgotPasswordPage";
 import RegisterPage from "../modules/auth/components/RegisterPage";
 import ResetPasswordPage from "../modules/auth/components/ResetPassword";
+import ControlCenter from "../../lib/layout/ControlCenter";
+import PageTitle from "./PageTitle";
 
 const ProtectedRoute = () => {
     const { user } = useAuth();
@@ -31,13 +33,16 @@ const AppRoute = () => (
             v7_relativeSplatPath: true,
         }}
     >
+        <PageTitle />
         <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route element={<ProtectedRoute />}>
-                <Route path="/control-center" element={<ControlCenter />} />
+                <Route path="/" element={<ControlCenter />} />
+                <Route path="/control-center" element={<Navigate to="/" replace />} />
+                <Route path="/:deviceKey/control-center" element={<ControlCenterDetail />} />
                 <Route path="/management" element={<AppLayout />}>
                     <Route index element={null} />
                     <Route path="user" element={<UserPage />} />
@@ -48,7 +53,6 @@ const AppRoute = () => (
                     <Route path="*" element={null} />
                 </Route>
             </Route>
-            <Route path="/" element={<Navigate to="/control-center" replace />} />
         </Routes>
     </BrowserRouter>
 );

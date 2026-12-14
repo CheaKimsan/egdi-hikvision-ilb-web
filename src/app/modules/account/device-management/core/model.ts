@@ -25,12 +25,18 @@ export type ChannelForm = {
 
 export interface IDevice {
     key: string;
-    deviceCode: string;
     name: string;
     type: DeviceType;
     model: string;
     serialNo: string;
     firmware: string;
+    encodingVersion?: string;
+    webVersion?: string;
+    pluginVersion?: string;
+    channelCount?: number | null;
+    hddCount?: number | null;
+    alarmInputCount?: number | null;
+    alarmOutputCount?: number | null;
     activated: boolean;
     createdAt?: Timestamp;
     updatedAt?: Timestamp;

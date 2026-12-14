@@ -14,12 +14,18 @@ import { useDeviceChannelsQuery } from "../../core/query";
 const deviceTypes: DeviceType[] = ["mvr", "camera", "lightbar"];
 
 type DeviceFormValues = {
-    deviceCode: string;
     name: string;
     type: DeviceType;
     model: string;
     serialNo: string;
     firmware: string;
+    encodingVersion: string;
+    webVersion: string;
+    pluginVersion: string;
+    channelCount: string;
+    hddCount: string;
+    alarmInputCount: string;
+    alarmOutputCount: string;
     channels: ChannelForm[];
 };
 
@@ -37,12 +43,18 @@ type Props = {
 const NO_CHANNELS: ChannelForm[] = [];
 
 const emptyValues: DeviceFormValues = {
-    deviceCode: "",
     name: "",
     type: "camera",
     model: "",
     serialNo: "",
     firmware: "",
+    encodingVersion: "",
+    webVersion: "",
+    pluginVersion: "",
+    channelCount: "",
+    hddCount: "",
+    alarmInputCount: "",
+    alarmOutputCount: "",
     channels: NO_CHANNELS,
 };
 
@@ -92,12 +104,20 @@ const CreateDevicePage: React.FC<Props> = ({
         () =>
             device
                 ? {
-                    deviceCode: device.deviceCode ?? "",
                     name: device.name ?? "",
                     type: device.type,
                     model: device.model ?? "",
                     serialNo: device.serialNo ?? "",
                     firmware: device.firmware ?? "",
+                    encodingVersion: device.encodingVersion ?? "",
+                    webVersion: device.webVersion ?? "",
+                    pluginVersion: device.pluginVersion ?? "",
+                    channelCount: device.channelCount == null ? "" : String(device.channelCount),
+                    hddCount: device.hddCount == null ? "" : String(device.hddCount),
+                    alarmInputCount:
+                        device.alarmInputCount == null ? "" : String(device.alarmInputCount),
+                    alarmOutputCount:
+                        device.alarmOutputCount == null ? "" : String(device.alarmOutputCount),
                     channels: savedChannels,
                 }
                 : emptyValues,
@@ -107,21 +127,6 @@ const CreateDevicePage: React.FC<Props> = ({
     const validationSchema = useMemo(
         () =>
             Yup.object({
-                deviceCode: Yup.string()
-                    .trim()
-                    .required("Device code is required")
-                    .max(30, "Device code must be 30 characters or fewer")
-                    .test(
-                        "unique-code",
-                        "Device code already exists",
-                        (value) =>
-                            !devices.some(
-                                (item) =>
-                                    item.key !== device?.key &&
-                                    (item.deviceCode ?? "").toLowerCase() ===
-                                    value?.trim().toLowerCase(),
-                            ),
-                    ),
                 name: Yup.string()
                     .trim()
                     .required("Device name is required")
@@ -149,6 +154,13 @@ const CreateDevicePage: React.FC<Props> = ({
                             ),
                     ),
                 firmware: Yup.string().max(100, "Firmware must be 100 characters or fewer"),
+                encodingVersion: Yup.string().max(100, "Encoding version must be 100 characters or fewer"),
+                webVersion: Yup.string().max(100, "Web version must be 100 characters or fewer"),
+                pluginVersion: Yup.string().max(100, "Plugin version must be 100 characters or fewer"),
+                channelCount: Yup.string().matches(/^\d*$/, "Enter a whole number"),
+                hddCount: Yup.string().matches(/^\d*$/, "Enter a whole number"),
+                alarmInputCount: Yup.string().matches(/^\d*$/, "Enter a whole number"),
+                alarmOutputCount: Yup.string().matches(/^\d*$/, "Enter a whole number"),
                 channels: Yup.array().of(
                     Yup.object({
                         key: Yup.string(),
@@ -182,12 +194,18 @@ const CreateDevicePage: React.FC<Props> = ({
         onSubmit: (values, { setSubmitting }) => {
             const nextDevice: IDevice = {
                 key: device?.key ?? "",
-                deviceCode: values.deviceCode.trim(),
                 name: values.name.trim(),
                 type: values.type,
                 model: values.model.trim(),
                 serialNo: values.serialNo.trim(),
                 firmware: values.firmware.trim(),
+                encodingVersion: values.encodingVersion.trim(),
+                webVersion: values.webVersion.trim(),
+                pluginVersion: values.pluginVersion.trim(),
+                channelCount: values.channelCount ? Number(values.channelCount) : null,
+                hddCount: values.hddCount ? Number(values.hddCount) : null,
+                alarmInputCount: values.alarmInputCount ? Number(values.alarmInputCount) : null,
+                alarmOutputCount: values.alarmOutputCount ? Number(values.alarmOutputCount) : null,
                 activated: device?.activated ?? false,
                 createdAt: device?.createdAt,
                 updatedAt: device?.updatedAt,
@@ -244,7 +262,12 @@ const CreateDevicePage: React.FC<Props> = ({
     const textField = (
         name: TextFieldName,
         label: string,
-        options: { required?: boolean; placeholder?: string; autoFocus?: boolean } = {},
+        options: {
+            required?: boolean;
+            placeholder?: string;
+            autoFocus?: boolean;
+            numeric?: boolean;
+        } = {},
     ) => (
         <Field label={label} required={options.required} {...fieldProps(name)}>
             <Input
@@ -252,6 +275,7 @@ const CreateDevicePage: React.FC<Props> = ({
                 disabled={readOnly}
                 appearance="outline"
                 size="large"
+                type={options.numeric ? "number" : "text"}
                 value={formik.values[name]}
                 placeholder={options.placeholder ?? label}
                 onChange={(_, data) => formik.setFieldValue(name, data.value)}
@@ -346,11 +370,6 @@ const CreateDevicePage: React.FC<Props> = ({
                     onSubmit={formik.handleSubmit}
                 >
                     <div className="device-form-fields">
-                        {textField("deviceCode", "Device code", {
-                            required: true,
-                            placeholder: "DEV-001",
-                            autoFocus: true,
-                        })}
                         {textField("name", "Device name", { required: true })}
                         {textField("model", "Model", { required: true })}
 
@@ -376,7 +395,14 @@ const CreateDevicePage: React.FC<Props> = ({
                         </Field>
 
                         {textField("serialNo", "Serial number")}
-                        {textField("firmware", "Firmware")}
+                        {textField("firmware", "Firmware Version")}
+                        {textField("encodingVersion", "Encoding Version")}
+                        {textField("webVersion", "Web Version")}
+                        {textField("pluginVersion", "Plugin Version")}
+                        {textField("channelCount", "Channel Number", { numeric: true })}
+                        {textField("hddCount", "HDD Number", { numeric: true })}
+                        {textField("alarmInputCount", "Number of Alarm Input", { numeric: true })}
+                        {textField("alarmOutputCount", "Number of Alarm Output", { numeric: true })}
                     </div>
 
                     <div className="channel-section-header">
